@@ -1,6 +1,6 @@
 # NEXUS
 
-NEXUS is an offline repository intelligence engine. Phase 1 gives developers a quick inventory of unfamiliar repositories, including their languages, size, layout, and duplicate files. It reads repository files as data and reports metadata only.
+NEXUS is an offline repository and Python code intelligence engine. Phase 1 inventories repository languages, size, layout, and duplicate files. Phase 2 uses Python's AST to report code structure, imports, call sites, complexity, and maintainability indicators, with symbol search.
 
 ## Windows setup
 
@@ -37,6 +37,19 @@ Depth zero shows only the tree root. Use `--ascii` with `--tree` to force ASCII 
 
 The Windows fixture run covered 5 files, 3 subdirectories, and 137 bytes. It counted 7 physical lines, including 1 blank line, and found 1 redundant copy of 22 bytes. JavaScript and Python each had one file, so alphabetical tie-breaking selected JavaScript. Byte sizes depend on checkout line endings.
 
+## Python code analysis
+
+```powershell
+python -m nexus analyze examples/analysis_sample
+python -m nexus analyze examples/analysis_sample --functions --classes --imports
+python -m nexus analyze examples/analysis_sample --complexity --quality --calls --top 5
+python -m nexus analyze examples/analysis_sample --json --output analysis.json
+python -m nexus search examples/analysis_sample --name Calculator --type class
+python -m nexus search examples/analysis_sample --name "Calculator.subtotal" --qualified --file shop/pricing.py
+```
+
+The sample has four analyzed Python files, two classes, seven standalone functions, and five methods. The highest complexity is 12 and the default quality rules produce ten findings. The analyzer uses Python 3.10 grammar and reports syntax or resource failures per file. It analyzes imports and call sites without executing source. Phase 2 JSON uses a separate schema and preserves the Phase 1 scan schema. [Phase 2 guide](docs/PHASE_2_GUIDE.md)
+
 ## Architecture
 
 The CLI passes options to `RepositoryScanner`, which uses `os.scandir`, filename classification, and bounded text reads to build a `ScanResult`. Optional duplicate detection hashes equal-size nonempty candidates. Both the directory tree and reports use the result without walking the repository again.
@@ -64,9 +77,10 @@ Phase 1.5 was tested on Windows 11 with Python 3.11.9, 3.12.10, and 3.14.5. The 
 
 ```powershell
 python -m benchmarks.scan_benchmark
+python -m benchmarks.analysis_benchmark
 ```
 
-This generates and cleans up temporary repositories of 100, 1,000 and 5,000 files. See the [benchmark results](docs/BENCHMARKS.md) for timing and Python-tracked memory in both scan modes.
+The benchmarks generate and clean up temporary repositories. See the [benchmark results](docs/BENCHMARKS.md) for Phase 1 scan modes and the Phase 2 analysis comparison.
 
 ## Metrics and limits
 
@@ -79,6 +93,8 @@ This generates and cleans up temporary repositories of 100, 1,000 and 5,000 file
 ## Learning and roadmap
 
 Start with the [beginner walkthrough](docs/PHASE_1_WALKTHROUGH.md). The [Phase 1 guide](docs/PHASE_1_GUIDE.md), [architecture](docs/ARCHITECTURE.md), [DSA guide](docs/DSA_CONCEPTS.md), [exercises](docs/EXERCISES.md), and [progress tracker](docs/PROGRESS.md) cover setup and practice. Later phases may add semantic indexing, repository questions, knowledge graphs, testing and review workflows, and GitHub integration.
+
+For Phase 2, read [ASTs from the beginning](docs/AST_EXPLAINED.md), [the NEXUS complexity formula](docs/COMPLEXITY_EXPLAINED.md), and [the exercises and interview questions](docs/PHASE_2_EXERCISES.md).
 
 ## Manual Git setup
 

@@ -3,7 +3,7 @@ import json
 import os
 import stat
 import tempfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import TextIO
@@ -16,13 +16,24 @@ from ..utils.helpers import expand_user_path, format_size, is_link
 def write_json(
     stream: TextIO, result: ScanResult, tree: Iterable[str] | None = None,
 ) -> None:
+    """Write the Phase 1 schema."""
+    write_json_document(stream, result, SCHEMA_VERSION, tree=tree)
+
+
+def write_json_document(
+    stream: TextIO, result: object, version: int, *, report_kind: str | None = None,
+    tree: Iterable[str] | None = None,
+) -> None:
     """Stream JSON without copying all the dataclasses into dictionaries."""
     def record(value: object) -> dict[str, object]:
         if isinstance(value, type) or not is_dataclass(value):
             raise TypeError(f"Cannot encode {type(value).__name__}")
         return {field.name: getattr(value, field.name) for field in fields(value)}
 
-    payload = {"schema_version": SCHEMA_VERSION, **record(result)}
+    payload: dict[str, object] = {"schema_version": version}
+    if report_kind is not None:
+        payload["report_kind"] = report_kind
+    payload.update(record(result))
     encoder = json.JSONEncoder(default=record, ensure_ascii=True)
     stream.write("{\n")
     for index, (key, value) in enumerate(payload.items()):
@@ -59,6 +70,13 @@ def save_json(
     path: Path, result: ScanResult, tree: Iterable[str] | None = None,
     *, overwrite: bool = False,
 ) -> None:
+    """Save a Phase 1 report."""
+    save_report(path, lambda stream: write_json(stream, result, tree), overwrite=overwrite)
+
+
+def save_report(
+    path: Path, write: Callable[[TextIO], None], *, overwrite: bool = False,
+) -> None:
     """Preserve existing reports unless overwrite was requested."""
     path = expand_user_path(path)
     validate_output(path, overwrite=overwrite)
@@ -66,7 +84,7 @@ def save_json(
         stream = path.open("x", encoding="utf-8", newline="\n")
         try:
             with stream:
-                write_json(stream, result, tree)
+                write(stream)
         except BaseException:
             path.unlink(missing_ok=True)
             raise
@@ -79,7 +97,7 @@ def save_json(
             delete=False,
         ) as stream:
             temporary = Path(stream.name)
-            write_json(stream, result, tree)
+            write(stream)
         os.replace(temporary, path)
     finally:
         if temporary is not None:

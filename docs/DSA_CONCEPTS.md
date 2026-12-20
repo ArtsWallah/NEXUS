@@ -20,6 +20,13 @@ For F scanned files, grouping by size takes O(F) expected dictionary operations 
 
 A size match alone is inconclusive. For example, `ab` and `xy` both have size 2. The duplicate test includes distinct equal-size files to exercise the digest step. The recoverable estimate multiplies the group size by the number of copies beyond the first.
 
+## Phase 2 examples
+
+- The AST is a tree. `SymbolExtractor.walk()` explores it with a stack of `(node, scope)` pairs. The scope travels with each entry and remains available when the node is popped.
+- `QualityAnalyzer.seen_imports` uses a dictionary from scope IDs to sets of import signatures. Checking a repeated whole statement uses expected constant-time set membership, apart from hashing its signature.
+- `SymbolIndex` sorts symbols once and maps each exact name to a list. Repeated names sit in the same bucket. Exact lookup is expected O(1) plus key hashing and output, while substring search examines each candidate name.
+- Cyclomatic complexity describes branch structure. Big-O describes growth with input size. Follow the [worked AST example](AST_EXPLAINED.md) and the [manual complexity dry runs](COMPLEXITY_EXPLAINED.md).
+
 ## Whole-scan costs
 
 For F files, D included directories and T analyzed text bytes, traversal and reading cost roughly O(F + D + T), plus sorting and visits to excluded or skipped entries. The scanner retains O(F + D + W) records and paths for W warnings, with actual memory also depending on path lengths. The pending stack can be large in a wide directory. Tree rendering adds a temporary index and work proportional to the emitted lines and their indentation. Try the fixture scan with and without the tree, then inspect how the metadata count stays the same.

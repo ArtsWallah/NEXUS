@@ -20,9 +20,16 @@
 
 Python 3.10.6 was unavailable on the development host. Run the test suite and benchmark on the target Windows 10 machine to confirm runtime compatibility and establish its own performance baseline.
 
+## Phase 2 implemented
+
+- Added one-pass-per-file Python AST parsing with resource budgets and sanitized warnings.
+- Added symbols, imports, callable complexity, static quality findings, unresolved call sites and indexed search.
+- Added `analyze` and `search`, separate versioned JSON, a [verified fixture](../examples/analysis_sample/README.md), a [beginner guide](PHASE_2_GUIDE.md) and [analysis benchmarks](BENCHMARKS.md).
+- Ran 44 tests on Windows 11 with each of Python 3.11.9, 3.12.10 and 3.14.5. Each run passed 43 tests with one Windows symbolic-link privilege skip and zero failures. Verified the sample analysis and symbol search JSON.
+- All 45 Python files passed a Python 3.10 grammar check. Python 3.10.6 target-machine runtime verification remains pending.
+
 ## Future phases
 
-- Semantic source indexing and codebase questions
-- Knowledge graphs and retrieval
+- Dependency and call resolution with explicit confidence, followed by knowledge graphs and retrieval
 - Bug investigation, proposed fixes, tests and review workflows
 - GitHub integration, orchestration and persistent memory

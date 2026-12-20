@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from . import __version__
+from .analysis_cli import register_analysis_commands, run_analysis
 from .core.scanner import RepositoryScanner
 from .core.tree_builder import TreeBuilder
 from .reports.report_generator import dashboard, save_json, validate_output, write_json
@@ -26,7 +27,8 @@ def _nonnegative(value: str) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="NEXUS offline repository intelligence")
     parser.add_argument("--version", action="version", version=f"NEXUS {__version__}")
-    scan = parser.add_subparsers(dest="command", required=True).add_parser(
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    scan = subparsers.add_parser(
         "scan", help="analyze a local directory",
     )
     scan.add_argument("directory", type=Path)
@@ -43,6 +45,7 @@ def _parser() -> argparse.ArgumentParser:
     scan.add_argument("--max-text-bytes", type=_nonnegative, default=TEXT_LIMIT,
                       help="maximum file size for line analysis (default: 2097152)")
     scan.add_argument("--verbose", action="store_true", help="show progress on stderr")
+    register_analysis_commands(subparsers, _nonnegative)
     return parser
 
 
@@ -55,15 +58,25 @@ def main(argv: list[str] | None = None) -> int:
     """Run the CLI and return a process exit status."""
     parser = _parser()
     args = parser.parse_args(argv)
-    if (args.depth is not None or args.sizes or args.ascii) and not args.tree:
+    if (args.command == "scan" and (args.depth is not None or args.sizes or args.ascii)
+            and not args.tree):
         parser.error("--depth, --sizes and --ascii require --tree")
     if args.overwrite and args.output is None:
         parser.error("--overwrite requires --output")
+    if args.command == "search":
+        if args.name is None and args.file is None and args.type is None:
+            parser.error("search requires --name, --file or --type")
+        if args.name is None and (args.partial or args.ignore_case or args.qualified):
+            parser.error("--partial, --ignore-case and --qualified require --name")
     logger = diagnostic_logger(args.verbose)
     try:
         if args.output is not None:
             args.output = expand_user_path(args.output)
+            if args.command != "scan" and args.output.suffix.casefold() in {".py", ".pyw", ".pyi"}:
+                raise ValueError("An analysis report cannot use a Python source destination.")
             validate_output(args.output, overwrite=args.overwrite)
+        if args.command != "scan":
+            return run_analysis(args, logger, _print_line)
         logger.info("Scanning %s", args.directory)
         result = RepositoryScanner(args.exclude, args.max_text_bytes).scan(
             args.directory, duplicates=args.duplicates, excluded_file=args.output,

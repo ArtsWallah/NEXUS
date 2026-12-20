@@ -141,7 +141,7 @@ class RepositoryTests(unittest.TestCase):
                 raise PermissionError
             return original_scandir(path)
 
-        with patch.object(Path, "open", open_file), patch("nexus.core.scanner.os.scandir", scandir):
+        with patch.object(Path, "open", open_file), patch("nexus.core.discovery.os.scandir", scandir):
             result = RepositoryScanner().scan(self.root)
         self.assertEqual(result.stats.total_files, 2)
         self.assertEqual({warning.code for warning in result.warnings}, {"unreadable", "directory_error"})

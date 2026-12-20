@@ -47,3 +47,30 @@ Iteration with one open directory enumerator avoids recursion limits and a stack
 All paths in metadata use repository-relative forward slashes. The selected output file is excluded before analysis. Reports default to exclusive creation. With overwrite enabled, a temporary sibling is written first and then atomically replaces the destination. The scan is a best-effort view of a changing filesystem.
 
 Later integrations can consume `ScanResult` from Python or schema-versioned JSON. Future work can add a persistent index or analysis providers behind the CLI boundary. Phase 1 keeps the on-disk repository read-only during scanning and writes a report only when the caller supplies a destination.
+
+## Phase 2 · Code intelligence
+
+```mermaid
+flowchart LR
+    CLI["NEXUS CLI"] --> D["Shared discovery and exclusions"]
+    D --> Scan["Phase 1 file analyzer"]
+    D --> Parser["Phase 2 bounded Python parser"]
+    Parser --> Scope["Scoped AST traversal"]
+    Scope --> Metrics["Symbols, imports, calls, complexity and quality"]
+    Metrics --> Result["AnalysisResult"]
+    Result --> Index["SymbolIndex for search"]
+    Result --> JSON["Phase 2 dashboard and JSON"]
+    Index --> JSON
+```
+
+| Component | Responsibility |
+| --- | --- |
+| `core/discovery.py` | Stream entries with shared root validation, exclusions and link handling |
+| `analysis/engine.py`, `ast_parser.py`, `config.py` | Discover Python sources, parse one file at a time, apply budgets and aggregate records |
+| `symbol_extractor.py` | Traverse definitions, definition headers and lexical scopes; extract names and signatures |
+| `import_analyzer.py`, `call_extractor.py` | Describe syntactic bindings and call sites with explicit uncertainty |
+| `complexity_analyzer.py`, `quality_analyzer.py` | Measure callable bodies and produce rule-based findings |
+| `models/code_analysis.py`, `symbol_index.py` | Store results and index stable symbol records |
+| `analysis_cli.py`, `reports/analysis_report.py` | Configure analysis/search and render a separate schema using shared report I/O |
+
+The engine keeps one parsed file alive at a time. Memory grows with the largest individual AST plus the repository's structured results. Calls and imports remain records with source locations and scope IDs. Future dependency or call resolution can build on these records and preserve explicit unresolved cases.

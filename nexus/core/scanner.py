@@ -1,6 +1,5 @@
 """Traverse a repository and aggregate its metadata."""
 import heapq
-import os
 import stat
 from collections.abc import Iterable
 from pathlib import Path
@@ -10,7 +9,8 @@ from ..models.repository import (
     FileMetadata, LanguageStats, RepositoryStats, ScanResult, ScanWarning,
 )
 from ..utils.constants import DEFAULT_EXCLUSIONS, TEXT_LIMIT
-from ..utils.helpers import expand_user_path, is_link, utc_timestamp
+from ..utils.helpers import utc_timestamp
+from .discovery import resolve_repository, walk_repository
 from .duplicate_detector import DuplicateDetector
 from .file_analyzer import FileAnalyzer
 
@@ -78,63 +78,22 @@ class RepositoryScanner:
         """Return scan metadata. Invalid roots raise a filesystem or value error."""
         started = perf_counter()
         scanned_at = utc_timestamp()
-        requested = expand_user_path(Path(directory))
-        info = requested.lstat()
-        if is_link(info) or not stat.S_ISDIR(info.st_mode):
-            raise ValueError("The scan path must be a directory that is not a link.")
-        try:
-            root = requested.resolve(strict=True)
-            omitted = (
-                expand_user_path(Path(excluded_file)).resolve()
-                if excluded_file is not None else None
-            )
-        except RuntimeError as error:
-            # Python 3.10 pathlib uses RuntimeError for resolution loops.
-            raise ValueError(f"Could not resolve scan or output path: {error}") from error
+        root, omitted = resolve_repository(directory, excluded_file)
         files: list[FileMetadata] = []
         directories: list[str] = []
         warnings: list[ScanWarning] = []
-        pending = [(root, "")]
-
-        while pending:
-            current, directory_path = pending.pop()
+        for path, relative, info in walk_repository(root, omitted, self.exclusions, warnings):
+            if stat.S_ISDIR(info.st_mode):
+                directories.append(relative)
+                continue
             try:
-                if current != root and is_link(current.lstat()):
-                    warnings.append(ScanWarning(
-                        directory_path, "link", "Directory became a link.",
-                    ))
-                    continue
-                with os.scandir(current) as entries:
-                    for entry in entries:
-                        relative = (
-                            f"{directory_path}/{entry.name}" if directory_path else entry.name
-                        )
-                        try:
-                            info = entry.stat(follow_symlinks=False)
-                            if is_link(info):
-                                warnings.append(ScanWarning(relative, "link", "Skipped link or reparse point."))
-                            elif stat.S_ISDIR(info.st_mode):
-                                if entry.name.casefold() not in self.exclusions:
-                                    directories.append(relative)
-                                    pending.append((Path(entry.path), relative))
-                            elif stat.S_ISREG(info.st_mode):
-                                path = Path(entry.path)
-                                if path == omitted:
-                                    continue
-                                item, warning = self.analyzer.analyze(path, relative, info)
-                                files.append(item)
-                                if warning:
-                                    warnings.append(warning)
-                            else:
-                                warnings.append(ScanWarning(relative, "special_file", "Skipped special file."))
-                        except OSError:
-                            warnings.append(ScanWarning(relative, "entry_error", "Could not inspect entry."))
+                item, warning = self.analyzer.analyze(path, relative, info)
             except OSError:
-                if current == root:
-                    raise
-                warnings.append(ScanWarning(
-                    directory_path, "directory_error", "Could not read directory.",
-                ))
+                warnings.append(ScanWarning(relative, "entry_error", "Could not inspect entry."))
+                continue
+            files.append(item)
+            if warning:
+                warnings.append(warning)
 
         files.sort(key=lambda item: item.path)
         directories.sort()

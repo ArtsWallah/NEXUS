@@ -1,0 +1,23 @@
+name: Bug report
+description: Report incorrect CLI, scanning, search, or analysis behavior
+title: "[Bug] "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Provide the command and a small synthetic fixture. Remove secrets and private paths.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: NEXUS commit or version, Python version, and OS
+    validations:
+      required: true

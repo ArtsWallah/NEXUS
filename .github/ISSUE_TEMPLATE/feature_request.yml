@@ -1,0 +1,21 @@
+name: Feature request
+description: Propose a change to NEXUS
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and intended workflow
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and example command
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Compatibility and resource considerations
+      description: Note any effects on offline use, Python 3.10, or report consumers.

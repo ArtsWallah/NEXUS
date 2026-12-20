@@ -1,3 +1,4 @@
+# Python, environments and build outputs
 __pycache__/
 *.py[cod]
 .venv/
@@ -8,6 +9,52 @@ dist/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
-.idea/
+.ruff_cache/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+.envrc
+.aws/
+.ssh/
+.netrc
+.pypirc
+credentials.json
+credentials.local.*
+secrets.json
+secrets.local.*
+private-config/
+*.local.toml
+*.local.yaml
+*.local.yml
+*.local.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated reports and logs
 report.json
+analysis.json
+scan-report*.json
+analysis-report*.json
 reports-local/
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+
+# Coverage, editors and OS metadata
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/

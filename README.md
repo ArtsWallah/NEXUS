@@ -1,110 +1,123 @@
 # NEXUS
 
-NEXUS is an offline repository and Python code intelligence engine. Phase 1 inventories repository languages, size, layout, and duplicate files. Phase 2 uses Python's AST to report code structure, imports, call sites, complexity, and maintainability indicators, with symbol search.
+**Offline repository and Python code intelligence for developers.**
 
-## Windows setup
+![Python 3.10 and later](https://img.shields.io/badge/python-3.10%2B-blue)
+[![Python CI](https://github.com/ArtsWallah/NEXUS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ArtsWallah/NEXUS/actions/workflows/ci.yml)
 
-Install or use an existing Python 3.10 or later interpreter. Open PowerShell in the project folder and check the interpreter with `python --version`. The source checkout runs directly with no package installation, network connection, or API credentials.
+When you inherit an unfamiliar repository, basic questions about its layout, dependencies and complex code can take time to answer. NEXUS provides a local CLI to inventory a checkout and inspect Python structure without executing the source.
 
-```powershell
-cd "$env:USERPROFILE\Desktop\NEXUS"
+NEXUS is under active development as an Autonomous Software Engineering Intelligence Platform. **Phases 1, 1.5, and 2 are implemented.** Today the CLI uses static analysis and the Python standard library. AI-assisted workflows are part of the project vision.
+
+## What works today
+
+| Feature | What you get |
+| --- | --- |
+| Repository inventory | Language and file counts, sizes, physical lines, directory trees and optional duplicate detection |
+| Python code analysis | Definitions, parameters, imports, call sites, complexity and maintainability findings |
+| Symbol search | Exact, partial, qualified and case-insensitive matches with file and symbol-kind filters |
+| Reports | Terminal summaries and versioned JSON with explicit overwrite protection |
+
+```mermaid
+flowchart LR
+    CLI["NEXUS CLI"] --> Discovery["Shared repository discovery"]
+    Discovery --> Scan["Repository scan"]
+    Discovery --> AST["Bounded Python AST parsing"]
+    AST --> Analysis["Symbols, imports, calls and quality"]
+    Analysis --> Index["Symbol search"]
+    Scan --> Reports["Terminal and versioned JSON"]
+    Analysis --> Reports
+    Index --> Reports
+```
+
+## Install and run
+
+Use Python 3.10 or later and Git. Clone or open the checkout and run NEXUS directly from its root. No dependency installation is required for CLI use. After cloning, commands run offline in PowerShell or a Linux shell.
+
+```console
+git clone https://github.com/ArtsWallah/NEXUS.git
+cd NEXUS
 python --version
 python -m nexus --help
-python -m nexus --version
 ```
 
-The package metadata also supports installation via pip when a setuptools build environment is already available. Running from the checkout is the zero-setup offline option.
+If your shell exposes Python as `python3`, substitute that command. Quote repository paths containing spaces.
 
-## Usage
-
-```powershell
-python -m nexus scan .
-python -m nexus scan "C:\Projects\My App"
-python -m nexus scan . --tree
-python -m nexus scan . --tree --depth 3 --sizes
-python -m nexus scan . --duplicates
-python -m nexus scan . --json
+```console
+python -m nexus scan examples/sample_repo --tree --duplicates
+python -m nexus scan . --exclude generated --json
 python -m nexus scan . --output report.json
-python -m nexus scan . --output report.json --overwrite
-python -m nexus scan . --exclude custom_folder --exclude generated
-python -m nexus scan . --verbose
-python -m nexus scan examples/sample_repo --tree --duplicates --sizes
-```
-
-Depth zero shows only the tree root. Use `--ascii` with `--tree` to force ASCII branches. A terminal that cannot encode the Unicode branches automatically gets ASCII branches. Use `--max-text-bytes` to change the 2 MiB text-analysis limit. `--output` saves JSON and can be combined with `--json`, which reserves stdout for the JSON document. Progress and CLI errors go to stderr. Exit codes are 0 for a completed scan, 1 for a fatal I/O or scan error, 2 for invalid arguments, and 130 for cancellation. Per-entry warnings are included in the report and allow a scan to finish.
-
-### Example result
-
-The Windows fixture run covered 5 files, 3 subdirectories, and 137 bytes. It counted 7 physical lines, including 1 blank line, and found 1 redundant copy of 22 bytes. JavaScript and Python each had one file, so alphabetical tie-breaking selected JavaScript. Byte sizes depend on checkout line endings.
-
-## Python code analysis
-
-```powershell
-python -m nexus analyze examples/analysis_sample
-python -m nexus analyze examples/analysis_sample --functions --classes --imports
+python -m nexus analyze examples/analysis_sample --summary
 python -m nexus analyze examples/analysis_sample --complexity --quality --calls --top 5
 python -m nexus analyze examples/analysis_sample --json --output analysis.json
 python -m nexus search examples/analysis_sample --name Calculator --type class
-python -m nexus search examples/analysis_sample --name "Calculator.subtotal" --qualified --file shop/pricing.py
+python -m nexus search examples/analysis_sample --name Calculator.subtotal --qualified --file shop/pricing.py
 ```
 
-The sample has four analyzed Python files, two classes, seven standalone functions, and five methods. The highest complexity is 12 and the default quality rules produce ten findings. The analyzer uses Python 3.10 grammar and reports syntax or resource failures per file. It analyzes imports and call sites without executing source. Phase 2 JSON uses a separate schema and preserves the Phase 1 scan schema. [Phase 2 guide](docs/PHASE_2_GUIDE.md)
+The scan fixture produced the following excerpt on Windows. File sizes can vary with checkout line endings.
 
-## Architecture
+```text
+5 files | 3 subdirectories | 137 B
+7 physical lines | 1 blank | 6 nonblank
+Duplicates: 1 group | 1 redundant copy | 22 B recoverable
+```
 
-The CLI passes options to `RepositoryScanner`, which uses `os.scandir`, filename classification, and bounded text reads to build a `ScanResult`. Optional duplicate detection hashes equal-size nonempty candidates. Both the directory tree and reports use the result without walking the repository again.
+The shop analysis fixture produced these results.
 
-| Location | Purpose |
+```text
+Python files 4 | analyzed 4 | failed 0 | skipped 0
+Classes 2 | standalone functions 7 | methods 5 | async 1 | nested functions 2
+Imports 6 | calls 18
+Average 2.50 | maximum 12 | max nesting 6
+Findings 10 | functions requiring review 2
+```
+
+Use `--overwrite` to replace an existing report. See the [Phase 1 walkthrough](docs/PHASE_1_WALKTHROUGH.md), [Phase 2 guide](docs/PHASE_2_GUIDE.md) and [architecture](docs/ARCHITECTURE.md) for configuration and interpretation.
+
+## Technology and layout
+
+NEXUS uses Python, including `argparse`, `pathlib`, `ast`, `dataclasses`, `hashlib`, `json` and `unittest`. GitHub Actions runs CI.
+
+| Path | Role |
 | --- | --- |
-| `nexus/cli.py`, `nexus/__main__.py` | Command entry point, options and exit codes |
-| `nexus/core/` | Scanning, classification, line analysis, duplicates and tree |
-| `nexus/models/` | Typed metadata and statistics |
-| `nexus/reports/` | Dashboard and schema-versioned JSON |
-| `nexus/utils/` | Defaults, logging, path checks and formatting |
-| `tests/`, `examples/`, `docs/` | Tests, example repository and walkthroughs |
+| `nexus/core/` | Shared discovery, scanner, file analysis, duplicate detection and trees |
+| `nexus/analysis/` | Python AST analysis, complexity, quality checks and symbol search |
+| `nexus/models/`, `nexus/reports/` | Result models, dashboards and JSON serialization |
+| `tests/`, `examples/` | Tests and bundled fixtures |
+| `benchmarks/`, `docs/` | Benchmark scripts, measured results and learning material |
 
-## Tests
+## Tests and performance
 
-```powershell
+```console
 python -m unittest discover -s tests -v
-```
-
-The tests use temporary directories. The symlink test may skip on Windows if the account lacks permission. Junction coverage runs on Windows when junction creation is available.
-
-Phase 1.5 was tested on Windows 11 with Python 3.11.9, 3.12.10, and 3.14.5. The project also passed a Python 3.10 grammar check. Runtime testing on Python 3.10.6 is pending.
-
-## Benchmarks
-
-```powershell
+python .github/scripts/verify_cli.py
 python -m benchmarks.scan_benchmark
 python -m benchmarks.analysis_benchmark
 ```
 
-The benchmarks generate and clean up temporary repositories. See the [benchmark results](docs/BENCHMARKS.md) for Phase 1 scan modes and the Phase 2 analysis comparison.
+The test suite includes Windows junction coverage. Its symbolic-link test may skip when the account lacks creation privileges. CI covers Python 3.10–3.14 on Linux and Python 3.10 and 3.14 on Windows.
 
-## Metrics and limits
+Measured on **Windows 11 build 26300, Intel Core i3-1215U, 8 logical CPUs, and 64-bit Python 3.14.5**. Times are medians and memory is peak Python-tracked allocation from separate runs.
 
-- Language percentages use all scanned regular files as the denominator, including unknown, skipped, and binary files. Primary programming language uses programming-file count with alphabetical tie-breaking. Classifications are heuristics based on names, extensions, and an initial binary sample.
-- Physical line totals include files with successfully measured lines, including zero-length files. Nonblank lines can include comments and markup. Unavailable counts are `null` in JSON. Relative paths use forward slashes, sizes use bytes in JSON, and timestamps are UTC.
-- Configurable exclusions match case-insensitive directory basenames. Defaults include `.git`, environment and dependency directories, caches, and build outputs. Links and Windows reparse points are skipped. Unreadable entries can make reported totals incomplete.
-- Text counting supports UTF-8 and BOM-marked UTF-8, UTF-16 and UTF-32. Other encodings may yield warnings. Scans are single-threaded and keep metadata in memory. A scan of a changing repository is a best-effort inventory. File names and file hashes are included as metadata, so review a report before sharing it.
-- Recoverable bytes are logical duplicate bytes. Hard links, compression, and filesystem allocation can change actual savings. Duplicate detection only reports paths.
+| Synthetic workload | Median seconds | Peak Python MiB |
+| --- | ---: | ---: |
+| 5,000 files, scan only | 1.3810 | 1.966 |
+| 5,000 files, scan with duplicates | 2.9098 | 2.390 |
+| 500 Python files, full AST analysis | 0.4008 | 3.407 |
 
-## Learning and roadmap
+See [benchmark results and methodology](docs/BENCHMARKS.md) for fixture sizes, comparability and all measured rows.
 
-Start with the [beginner walkthrough](docs/PHASE_1_WALKTHROUGH.md). The [Phase 1 guide](docs/PHASE_1_GUIDE.md), [architecture](docs/ARCHITECTURE.md), [DSA guide](docs/DSA_CONCEPTS.md), [exercises](docs/EXERCISES.md), and [progress tracker](docs/PROGRESS.md) cover setup and practice. Later phases may add semantic indexing, repository questions, knowledge graphs, testing and review workflows, and GitHub integration.
+## Roadmap and limits
 
-For Phase 2, read [ASTs from the beginning](docs/AST_EXPLAINED.md), [the NEXUS complexity formula](docs/COMPLEXITY_EXPLAINED.md), and [the exercises and interview questions](docs/PHASE_2_EXERCISES.md).
+- **Phase 3 planned:** repository knowledge graph and dependency and call resolution.
+- **Phase 4 planned:** backend API for repository results.
+- **Phase 5 planned:** dashboard for exploring repositories.
+- **Longer term:** retrieval, LLM integrations, and assisted engineering workflows.
 
-## Manual Git setup
+Current import classifications are inferred from repository layout and interpreter metadata. Calls are syntactic sites with unresolved runtime targets. Quality findings are indicators to review. Resource budgets limit individual source analyses, and retained metadata scales with the repository. A specific Windows 10 / Python 3.10.6 deployment still needs its own runtime and performance check.
 
-Run these commands yourself when ready to create the first local commit.
+## Contribute
 
-```powershell
-git init
-git status --short
-git add -- .gitignore pyproject.toml README.md nexus tests docs examples benchmarks
-git diff --cached --stat
-git diff --cached
-git commit -m "Implement NEXUS Phase 1 repository intelligence"
-```
+Use `develop` for integration work and `main` for stable checkpoints. Before opening a pull request, run the tests and use redacted, synthetic examples. See [contribution guidelines](CONTRIBUTING.md), the [Git guide](docs/GIT_GUIDE.md), [security reporting](SECURITY.md) and the [changelog](CHANGELOG.md).
+
+Maintained by [ArtsWallah](https://github.com/ArtsWallah).

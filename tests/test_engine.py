@@ -19,7 +19,8 @@ class RepositoryTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix="nexus tests ")
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
+        # Scanner discovery resolves the root, including Windows short path aliases.
+        self.root = Path(directory.name).resolve()
 
     def add(self, relative: str, content: bytes = b"") -> Path:
         path = self.root / relative

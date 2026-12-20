@@ -20,7 +20,8 @@ class RegressionTests(unittest.TestCase):
     def setUp(self):
         workspace = TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
-        self.root = Path(workspace.name)
+        # Path mocks must match the canonical paths used by repository discovery.
+        self.root = Path(workspace.name).resolve()
 
     def add(self, relative: str, data: bytes) -> Path:
         path = self.root / relative

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (prepared locally)
 
 - Phase 2 adds offline Python AST analysis, symbols and indexed search, import and call-site records, complexity metrics, and maintainability findings.
 - Added separate versioned analysis and search JSON, example fixtures, tests, benchmarks, and beginner walkthroughs.

@@ -121,3 +121,5 @@ Current import classifications are inferred from repository layout and interpret
 Use `develop` for integration work and `main` for stable checkpoints. Before opening a pull request, run the tests and use redacted, synthetic examples. See [contribution guidelines](CONTRIBUTING.md), the [Git guide](docs/GIT_GUIDE.md), [security reporting](SECURITY.md) and the [changelog](CHANGELOG.md).
 
 Maintained by [ArtsWallah](https://github.com/ArtsWallah).
+
+The Phase 2 package and CLI share version `0.2.0`. See the changelog for milestone and publication status.

@@ -27,6 +27,13 @@ A size match alone is inconclusive. For example, `ab` and `xy` both have size 2.
 - `SymbolIndex` sorts symbols once and maps each exact name to a list. Repeated names sit in the same bucket. Exact lookup is expected O(1) plus key hashing and output, while substring search examines each candidate name.
 - Cyclomatic complexity describes branch structure. Big-O describes growth with input size. Follow the [worked AST example](AST_EXPLAINED.md) and the [manual complexity dry runs](COMPLEXITY_EXPLAINED.md).
 
+## Phase 3 examples
+
+- Dictionaries of sets implement sparse forward and reverse adjacency, so checking a neighbor does not require searching the full graph.
+- A `deque` supports FIFO breadth-first search. An explicit list of neighbor iterators acts as a LIFO depth-first stack and records finishing order.
+- Kosaraju combines finish order and reverse traversal to find strongly connected components. Kahn uses a min-heap of nodes with no remaining dependencies to produce a reproducible ordering.
+- Impact stores predecessor and distance maps. Path explanations are reconstructed on demand. See the [worked graph algorithms](GRAPH_ALGORITHMS.md).
+
 ## Whole-scan costs
 
 For F files, D included directories and T analyzed text bytes, traversal and reading cost roughly O(F + D + T), plus sorting and visits to excluded or skipped entries. The scanner retains O(F + D + W) records and paths for W warnings, with actual memory also depending on path lengths. The pending stack can be large in a wide directory. Tree rendering adds a temporary index and work proportional to the emitted lines and their indentation. Try the fixture scan with and without the tree, then inspect how the metadata count stays the same.

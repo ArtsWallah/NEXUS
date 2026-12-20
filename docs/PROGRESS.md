@@ -28,8 +28,16 @@ Python 3.10.6 was unavailable on the development host. Run the test suite and be
 - Ran 44 tests on Windows 11 with each of Python 3.11.9, 3.12.10 and 3.14.5. Each run passed 43 tests with one Windows symbolic-link privilege skip and zero failures. Verified the sample analysis and symbol search JSON.
 - All 45 Python files passed a Python 3.10 grammar check. Python 3.10.6 target-machine runtime verification remains pending.
 
+## Phase 3 implemented locally
+
+- Added versioned dependency, inferred-call and inheritance relationships built from one Phase 2 analysis.
+- Added forward and reverse traversal, cyclic components with evidence, potential impact, shortest paths, ordering, metrics and bounded visualization exports.
+- Added the graph fixture, deterministic regression tests, beginner guides and benchmark measurements.
+- Phase 3 ran 61 tests each on Windows 11 with Python 3.11.9, 3.12.10 and 3.14.5. Each run passed 60 tests and skipped the Windows symbolic-link privilege test. CLI and report smoke checks passed.
+- Self-analysis found 46 module nodes and 108 internal dependencies in the NEXUS package, with no cyclic package components. The full checkout included the two-module cycle in the shop fixture.
+
 ## Future phases
 
-- Dependency and call resolution with explicit confidence, followed by knowledge graphs and retrieval
+- Backend API for graph queries, dashboard integration and later retrieval
 - Bug investigation, proposed fixes, tests and review workflows
 - GitHub integration, orchestration and persistent memory

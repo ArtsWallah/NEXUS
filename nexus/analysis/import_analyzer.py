@@ -15,6 +15,8 @@ class ImportAnalyzer:
     def __init__(self, paths: list[str], root_name: str) -> None:
         self.modules: set[str] = set()
         self.packages_by_path: dict[str, tuple[str, ...]] = {}
+        self.module_by_path: dict[str, str] = {}
+        self.initializers: dict[str, list[str]] = {}
         root_package = any(
             "/" not in path and PurePosixPath(path).stem == "__init__" for path in paths
         ) and root_name.isidentifier()
@@ -32,6 +34,11 @@ class ImportAnalyzer:
             module = parts if file.stem == "__init__" else (*parts, file.stem)
             if all(part.isidentifier() for part in module):
                 self.packages_by_path[path] = parts
+                if module:
+                    name = ".".join(module)
+                    self.module_by_path[path] = name
+                    if file.stem == "__init__":
+                        self.initializers.setdefault(name, []).append(path)
                 for end in range(1, len(module) + 1):
                     self.modules.add(".".join(module[:end]))
 
@@ -67,5 +74,6 @@ class ImportAnalyzer:
                 module, symbol, imported.asname, level, path, node.lineno, scope.name,
                 scope.id, classification, absolute,
                 bool(top in self.modules and top in sys.stdlib_module_names),
+                getattr(imported, "col_offset", node.col_offset),
             ))
         return records

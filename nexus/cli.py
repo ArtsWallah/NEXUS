@@ -8,6 +8,7 @@ from . import __version__
 from .analysis_cli import register_analysis_commands, run_analysis
 from .core.scanner import RepositoryScanner
 from .core.tree_builder import TreeBuilder
+from .graph_cli import register_graph_commands, run_graph, validate_graph_options
 from .reports.report_generator import dashboard, save_json, validate_output, write_json
 from .utils.constants import TEXT_LIMIT
 from .utils.helpers import expand_user_path
@@ -46,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
                       help="maximum file size for line analysis (default: 2097152)")
     scan.add_argument("--verbose", action="store_true", help="show progress on stderr")
     register_analysis_commands(subparsers, _nonnegative)
+    register_graph_commands(subparsers, _nonnegative)
     return parser
 
 
@@ -63,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--depth, --sizes and --ascii require --tree")
     if args.overwrite and args.output is None:
         parser.error("--overwrite requires --output")
+    validate_graph_options(args, parser)
     if args.command == "search":
         if args.name is None and args.file is None and args.type is None:
             parser.error("search requires --name, --file or --type")
@@ -76,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("An analysis report cannot use a Python source destination.")
             validate_output(args.output, overwrite=args.overwrite)
         if args.command != "scan":
+            if args.command in {"graph", "impact", "path"}:
+                return run_graph(args, logger, _print_line)
             return run_analysis(args, logger, _print_line)
         logger.info("Scanning %s", args.directory)
         result = RepositoryScanner(args.exclude, args.max_text_bytes).scan(

@@ -18,6 +18,7 @@ class Scope:
     public: bool = True
     inside_function: bool = False
     parent: "Scope | None" = None
+    parameters: tuple[str, ...] = ()
 
     def qualify(self, name: str) -> str:
         return name if self.kind == "module" else f"{self.name}.{name}"
@@ -159,6 +160,8 @@ class SymbolExtractor:
                 inner = Scope(scope.qualify(name), f"{path}:{node.lineno}:{node.col_offset}:{label}",
                               label, False, True, scope)
                 if isinstance(node, ast.Lambda):
+                    inner = Scope(inner.name, inner.id, inner.kind, False, True, scope,
+                                  tuple(item.name for item in _parameters(node.args)))
                     pending.extend(((node.body, inner), (node.args, scope)))
                 else:
                     # The first iterable evaluates in the enclosing scope.

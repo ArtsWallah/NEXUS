@@ -28,7 +28,10 @@ def write_json_document(
     def record(value: object) -> dict[str, object]:
         if isinstance(value, type) or not is_dataclass(value):
             raise TypeError(f"Cannot encode {type(value).__name__}")
-        return {field.name: getattr(value, field.name) for field in fields(value)}
+        return {
+            field.name: getattr(value, field.name)
+            for field in fields(value) if field.metadata.get("report", True)
+        }
 
     payload: dict[str, object] = {"schema_version": version}
     if report_kind is not None:

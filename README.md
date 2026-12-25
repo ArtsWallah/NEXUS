@@ -139,4 +139,4 @@ Use `develop` for integration work and `main` for stable checkpoints. Before ope
 
 Maintained by [ArtsWallah](https://github.com/ArtsWallah).
 
-The Phase 2 package and CLI share version `0.2.0`. See the changelog for milestone and publication status.
+The Phase 3 package and CLI share version `0.3.0`. See the changelog for milestone and publication status.

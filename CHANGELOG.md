@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 (prepared locally)
 
 - Added Phase 3 dependency, call and inheritance graphs and separate versioned JSON reports.
 - Added change-impact analysis, shortest paths, cycle evidence, dependency-first ordering, and bounded Mermaid and DOT exports.

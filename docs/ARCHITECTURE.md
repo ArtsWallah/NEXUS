@@ -92,3 +92,20 @@ flowchart LR
 Graph construction consumes Phase 2's records without retaining an AST. Extra lexical facts are requested when a graph run creates the analysis and are excluded from Phase 2 JSON. Module dependencies point from importer to imported module. Reverse adjacency enables dependents and impact queries without rebuilding the graph. The default dependency projection contains only local modules. The combined projection adds file and symbol structure plus external module candidates.
 
 Algorithms work against the directed graph independently of the CLI. Graph summaries describe observed relationships, with resolution status and source evidence. A future API can consume these dataclasses or the separate Phase 3 JSON schema. [Phase 3 guide](PHASE_3_GUIDE.md)
+
+## Phase 4A · Local HTTP boundary
+
+```mermaid
+flowchart LR
+    Client["Loopback client"] --> Guard["Host, peer, origin and size checks"]
+    Guard --> Route["FastAPI routes and Pydantic contracts"]
+    Route --> Registry["Temporary project registry"]
+    Route --> Service["Budgeted synchronous services"]
+    Service --> Engines["Existing scan, analysis and graph engines"]
+    Engines --> Registry
+    Registry --> Response["Paginated timestamped snapshots"]
+```
+
+`nexus/api/main.py` creates isolated application state. The registry owns approved roots, registrations and the last completed scan, analysis and graph projections. The services run the engines directly, and synchronous routes execute in worker threads under a bounded operation semaphore. The scan refresh invalidates all older results for that project. The analysis refresh invalidates graphs, and graph builds reuse the stored symbol and binding records. API routes serialize bounded excerpts with phase-specific Pydantic contracts. Existing CLI schemas and import paths remain separate.
+
+The server validates the loopback peer, Host and Origin. It issues per-request identifiers and logs method, status, elapsed time and request ID. Workspace roots are provided by the server operator. Registry data is process-local and intentionally temporary. [Phase 4A guide](PHASE_4A_GUIDE.md)

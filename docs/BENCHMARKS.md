@@ -83,3 +83,22 @@ The benchmark builds graphs directly from deterministic synthetic edge lists, wi
 | 10,000 | hub | 9,999 | 66.75 | 0.04 | 25.02 | 45.25 | 26.13 | 0.08 | 12.342 |
 
 The 10,000-node sparse workload had the highest measured allocation peak at 16.741 MiB. The hub makes forward BFS short and reverse impact wide. The disconnected fixture makes shortest-path search terminate after examining one small component. Small timing differences are sensitive to host load. These measurements do not establish performance on the Pentium E5700 target.
+
+## Phase 4A · Loopback API
+
+Measured on Windows 11 build 26300 with Intel Core i3-1215U and 64-bit CPython 3.14.5. A real Uvicorn process served the bundled graph sample over HTTP on loopback. HTTPX reused one client connection. Each median represents seven requests after one warm-up. Time includes HTTP round trip and JSON generation. Each measured workflow refreshed scan and analysis before constructing a dependency graph, so the graph timing is for construction and publication. Reads reused snapshots.
+
+| Operation | Median ms |
+| --- | ---: |
+| Scan refresh | 4.58 |
+| Python analysis refresh | 8.43 |
+| Dependency graph build | 3.09 |
+| Languages page | 2.68 |
+| Functions page (five items) | 2.25 |
+| Classes page | 2.11 |
+| Graph metrics | 2.20 |
+| Cycle page | 2.40 |
+| Impact query | 2.26 |
+| Shortest path query | 2.13 |
+
+The graph returned 13 modules, 12 dependencies and one cyclic component, matching the CLI. These are small warm-cache measurements on the development host, with no competing API clients. They do not predict performance on the Pentium E5700.

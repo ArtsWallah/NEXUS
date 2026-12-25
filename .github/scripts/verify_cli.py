@@ -5,7 +5,8 @@ import sys
 
 
 def cli(*args: str) -> bytes:
-    return subprocess.check_output([sys.executable, "-m", "nexus", *args])
+    flags = ["-S"] if sys.flags.no_site else []
+    return subprocess.check_output([sys.executable, *flags, "-m", "nexus", *args])
 
 
 def main() -> None:

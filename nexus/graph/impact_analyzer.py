@@ -23,8 +23,9 @@ class ImpactAnalyzer:
 
 def shortest_path(
     graph: DirectedGraph, source: str, target: str, *, reverse: bool = False,
+    max_depth: int | None = None,
 ) -> PathResult:
-    walk = bfs(graph, source, reverse=reverse, stop=target)
+    walk = bfs(graph, source, reverse=reverse, stop=target, max_depth=max_depth)
     path = walk.path_to(target)
     evidence = []
     if path:

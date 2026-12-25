@@ -10,7 +10,7 @@ from ..models.repository import (
 )
 from ..utils.constants import DEFAULT_EXCLUSIONS, TEXT_LIMIT
 from ..utils.helpers import utc_timestamp
-from .discovery import resolve_repository, walk_repository
+from .discovery import InventoryBudget, resolve_repository, walk_repository
 from .duplicate_detector import DuplicateDetector
 from .file_analyzer import FileAnalyzer
 
@@ -74,15 +74,19 @@ class RepositoryScanner:
     def scan(
         self, directory: str | Path, *, duplicates: bool = False,
         excluded_file: str | Path | None = None,
+        budget: InventoryBudget | None = None,
+        expected_root: Path | None = None,
     ) -> ScanResult:
         """Return scan metadata. Invalid roots raise a filesystem or value error."""
         started = perf_counter()
         scanned_at = utc_timestamp()
-        root, omitted = resolve_repository(directory, excluded_file)
+        root, omitted = resolve_repository(directory, excluded_file, expected_root=expected_root)
         files: list[FileMetadata] = []
         directories: list[str] = []
         warnings: list[ScanWarning] = []
-        for path, relative, info in walk_repository(root, omitted, self.exclusions, warnings):
+        for path, relative, info in walk_repository(
+            root, omitted, self.exclusions, warnings, budget=budget,
+        ):
             if stat.S_ISDIR(info.st_mode):
                 directories.append(relative)
                 continue

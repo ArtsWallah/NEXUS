@@ -4,15 +4,21 @@ from collections.abc import Iterable, Iterator
 from ..models.graph import EdgeEvidence, GraphEdge, GraphNode, Relationship
 
 
+class GraphLimitError(ValueError):
+    """Graph construction exceeded its configured storage budget."""
+
+
 class DirectedGraph:
     """Store one logical edge per source, target and relationship."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_nodes: int | None = None, max_edges: int | None = None) -> None:
         self._nodes: dict[str, GraphNode] = {}
         self._forward: dict[str, set[str]] = {}
         self._reverse: dict[str, set[str]] = {}
         self._edges: dict[tuple[str, str], dict[Relationship, set[EdgeEvidence]]] = {}
         self._edge_count = 0
+        self._max_nodes = max_nodes
+        self._max_edges = max_edges
 
     @property
     def node_count(self) -> int:
@@ -27,6 +33,8 @@ class DirectedGraph:
             if self._nodes[node.id] != node:
                 raise ValueError(f"Conflicting metadata for graph node {node.id!r}.")
             return
+        if self._max_nodes is not None and len(self._nodes) >= self._max_nodes:
+            raise GraphLimitError("Graph node limit exceeded.")
         self._nodes[node.id] = node
         self._forward[node.id] = set()
         self._reverse[node.id] = set()
@@ -44,6 +52,9 @@ class DirectedGraph:
         if not self.has_node(source) or not self.has_node(target):
             raise ValueError("Both endpoints must be added before adding an edge.")
         pair = (source, target)
+        if (self._max_edges is not None and self._edge_count >= self._max_edges
+                and relationship not in self._edges.get(pair, {})):
+            raise GraphLimitError("Graph edge limit exceeded.")
         if pair not in self._edges:
             self._edges[pair] = {}
             self._forward[source].add(target)

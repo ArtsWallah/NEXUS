@@ -8,7 +8,7 @@ from os import stat_result
 from pathlib import Path, PurePosixPath
 from time import perf_counter
 
-from ..core.discovery import resolve_repository, walk_repository
+from ..core.discovery import InventoryBudget, RepositoryLimitError, resolve_repository, walk_repository
 from ..models.code_analysis import (
     METHOD_KINDS, AnalysisResult, AnalysisSummary, AnalysisWarning, BindingFacts, FileAnalysis,
 )
@@ -110,9 +110,11 @@ class AnalysisEngine:
     def analyze(
         self, directory: str | Path, *, file: str | None = None,
         excluded_file: str | Path | None = None, collect_bindings: bool = False,
+        budget: InventoryBudget | None = None, max_records: int | None = None,
+        expected_root: Path | None = None,
     ) -> AnalysisResult:
         started = perf_counter()
-        root, omitted = resolve_repository(directory, excluded_file)
+        root, omitted = resolve_repository(directory, excluded_file, expected_root=expected_root)
         if file is not None:
             target = PurePosixPath(file.replace("\\", "/"))
             if target.is_absolute() or not target.parts or ".." in target.parts or ":" in target.parts[0]:
@@ -121,17 +123,28 @@ class AnalysisEngine:
         discovery: list[ScanWarning] = []
         candidates = [
             (relative, path, info)
-            for path, relative, info in walk_repository(root, omitted, self.exclusions, discovery)
+            for path, relative, info in walk_repository(
+                root, omitted, self.exclusions, discovery, budget=budget,
+            )
             if stat.S_ISREG(info.st_mode) and self.parser.eligible(relative)
         ]
         candidates.sort(key=lambda candidate: candidate[0])
         classifier = ImportAnalyzer([relative for relative, _, _ in candidates], root.name)
         warnings = [AnalysisWarning(item.path, item.code, item.message) for item in discovery]
         files: list[FileAnalysis] = []
+        record_count = 0
         for relative, path, info in candidates:
             if file is not None and file != relative:
                 continue
             result, warning = self._analyze_file(path, relative, info, classifier, collect_bindings)
+            if max_records is not None:
+                record_count += (len(result.symbols) + len(result.imports)
+                                 + len(result.calls) + len(result.findings))
+                if result.bindings is not None:
+                    record_count += (len(result.bindings.parents) + len(result.bindings.mutations)
+                                     + sum(map(len, result.bindings.blockers.values())))
+                if record_count > max_records:
+                    raise RepositoryLimitError("Analysis record limit exceeded.")
             files.append(result)
             if warning is not None:
                 warnings.append(warning)

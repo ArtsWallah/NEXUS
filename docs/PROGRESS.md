@@ -36,8 +36,15 @@ Python 3.10.6 was unavailable on the development host. Run the test suite and be
 - Phase 3 ran 61 tests each on Windows 11 with Python 3.11.9, 3.12.10 and 3.14.5. Each run passed 60 tests and skipped the Windows symbolic-link privilege test. CLI and report smoke checks passed.
 - Self-analysis found 46 module nodes and 108 internal dependencies in the NEXUS package, with no cyclic package components. The full checkout included the two-module cycle in the shop fixture.
 
+## Phase 4A implemented locally
+
+- Added an optional FastAPI server with request IDs, structured errors, OpenAPI, Swagger and ReDoc.
+- Added approved workspace registration, bounded in-memory snapshots, direct engine services, and paginated scan, analysis and graph reads.
+- Verified real loopback HTTP and Swagger browser rendering with the bundled shop fixture. Graph, impact and path results matched the CLI.
+- Added backend tests and CI jobs while keeping a core check without site-packages.
+
 ## Future phases
 
-- Backend API for graph queries, dashboard integration and later retrieval
+- Backend lifecycle and storage work, authenticated deployment, dashboard integration and later retrieval
 - Bug investigation, proposed fixes, tests and review workflows
 - GitHub integration, orchestration and persistent memory

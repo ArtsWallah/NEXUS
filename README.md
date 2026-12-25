@@ -7,7 +7,7 @@
 
 When you inherit an unfamiliar repository, basic questions about its layout, dependencies and complex code can take time to answer. NEXUS provides a local CLI to inventory a checkout and inspect Python structure without executing the source.
 
-NEXUS is under active development as an Autonomous Software Engineering Intelligence Platform. **Phases 1 through 3 are implemented in the development tree.** Today the CLI uses static analysis and the Python standard library. AI-assisted workflows are part of the project vision.
+NEXUS is under active development as an Autonomous Software Engineering Intelligence Platform. **Phases 1 through 3 and the Phase 4A local backend are implemented in the development tree.** The CLI uses static analysis and the Python standard library. The HTTP API is optional. AI-assisted workflows are part of the project vision.
 
 ## What works today
 
@@ -17,6 +17,7 @@ NEXUS is under active development as an Autonomous Software Engineering Intellig
 | Python code analysis | Definitions, parameters, imports, call sites, complexity and maintainability findings |
 | Symbol search | Exact, partial, qualified and case-insensitive matches with file and symbol-kind filters |
 | Knowledge graph | Python dependencies, inferred calls and inheritance, cycles, shortest paths, and potential change impact |
+| Local REST API | Temporary project registrations, paginated snapshots and graph queries on localhost |
 | Reports | Terminal summaries and versioned JSON with explicit overwrite protection |
 
 ```mermaid
@@ -90,6 +91,17 @@ python -m nexus graph examples/graph_sample --export mermaid
 
 The shop fixture has 13 modules, 12 internal dependencies and one cyclic component. A database change potentially affects five modules. The shortest observed path from main to database is three edges through checkout and payment. See the [Phase 3 guide](docs/PHASE_3_GUIDE.md), [graph theory](docs/GRAPH_THEORY.md), [algorithm dry runs](docs/GRAPH_ALGORITHMS.md) and [exercises](docs/PHASE_3_EXERCISES.md).
 
+## Start the optional local API
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install ".[backend,backend-test]"
+$env:NEXUS_WORKSPACE_ROOTS = (Resolve-Path .\examples).Path
+.\.venv\Scripts\python.exe -m uvicorn nexus.api.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
+```
+
+Open `http://127.0.0.1:8000/docs` and register `graph_sample` with workspace index 0. Run analysis, then build its dependency graph. The unauthenticated API is loopback-only and keeps registrations and snapshots in process memory. [Phase 4A walkthrough](docs/PHASE_4A_GUIDE.md) · [API reference](docs/API_REFERENCE.md)
+
 ## Technology and layout
 
 NEXUS uses Python, including `argparse`, `pathlib`, `ast`, `dataclasses`, `hashlib`, `json` and `unittest`. GitHub Actions runs CI.
@@ -99,6 +111,7 @@ NEXUS uses Python, including `argparse`, `pathlib`, `ast`, `dataclasses`, `hashl
 | `nexus/core/` | Shared discovery, scanner, file analysis, duplicate detection and trees |
 | `nexus/analysis/` | Python AST analysis, complexity, quality checks and symbol search |
 | `nexus/graph/` | Relationship resolution, directed graph algorithms, metrics and exports |
+| `nexus/api/` | FastAPI routes, validation, registry, snapshot services and request limits |
 | `nexus/models/`, `nexus/reports/` | Result models, dashboards and JSON serialization |
 | `tests/`, `examples/` | Tests and bundled fixtures |
 | `benchmarks/`, `docs/` | Benchmark scripts, measured results and learning material |
@@ -107,13 +120,15 @@ NEXUS uses Python, including `argparse`, `pathlib`, `ast`, `dataclasses`, `hashl
 
 ```console
 python -m unittest discover -s tests -v
-python .github/scripts/verify_cli.py
+python -S .github/scripts/verify_cli.py
 python -m benchmarks.scan_benchmark
 python -m benchmarks.analysis_benchmark
 python -m benchmarks.graph_benchmark
 ```
 
 The test suite includes Windows junction coverage. Its symbolic-link test may skip when the account lacks creation privileges. CI covers Python 3.10–3.14 on Linux and Python 3.10 and 3.14 on Windows.
+
+Run the full suite with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` after installing the backend extras. CI checks the core CLI without site-packages and runs API tests separately.
 
 Measured on **Windows 11 build 26300, Intel Core i3-1215U, 8 logical CPUs, and 64-bit Python 3.14.5**. Times are medians and memory is peak Python-tracked allocation from separate runs.
 
@@ -127,7 +142,7 @@ See [benchmark results and methodology](docs/BENCHMARKS.md) for fixture sizes, c
 
 ## Roadmap and limits
 
-- **Phase 4 planned:** backend API for repository results.
+- **Phase 4B planned:** extend the backend lifecycle and deployment model.
 - **Phase 5 planned:** dashboard for exploring repositories.
 - **Longer term:** retrieval, LLM integrations, and assisted engineering workflows.
 

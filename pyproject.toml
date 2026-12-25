@@ -10,6 +10,10 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.optional-dependencies]
+backend = ["fastapi==0.162.5", "uvicorn==0.54.0", "pydantic==2.14.4"]
+backend-test = ["httpx==0.29.0"]
+
 [tool.setuptools.packages.find]
 include = ["nexus*"]
 

@@ -8,6 +8,7 @@ from ..analysis.engine import AnalysisEngine
 from ..models.code_analysis import AnalysisResult
 from ..models.graph import ClassLineage, GraphResult, GraphSummary, GraphWarning
 from .cycle_detector import cycles, dependency_order, maximum_inheritance_depth, strongly_connected
+from .directed_graph import DirectedGraph
 from .metrics import measure
 from .module_resolver import ModuleResolver
 from .relations import Relationships, calls, dependencies, inheritance, structure
@@ -19,10 +20,15 @@ GRAPH_TYPES = ("dependencies", "calls", "inheritance", "all")
 class GraphEngine:
     """Reuse one Python analysis and its module index for each graph projection."""
 
-    def __init__(self, analysis: AnalysisResult) -> None:
+    def __init__(
+        self, analysis: AnalysisResult, *, max_nodes: int | None = None,
+        max_edges: int | None = None,
+    ) -> None:
         self.analysis = analysis
         self.resolver = ModuleResolver(analysis)
         self._graphs: dict[str, Relationships] = {}
+        self._max_nodes = max_nodes
+        self._max_edges = max_edges
         self.warnings = [
             GraphWarning(item.path, item.code, item.message, item.line)
             for item in analysis.warnings
@@ -42,7 +48,7 @@ class GraphEngine:
         if graph_type not in GRAPH_TYPES:
             raise ValueError(f"Unknown graph type {graph_type!r}.")
         if graph_type not in self._graphs:
-            result = Relationships()
+            result = Relationships(DirectedGraph(max_nodes=self._max_nodes, max_edges=self._max_edges))
             if graph_type in {"dependencies", "all"}:
                 dependencies(self.resolver, result, external_nodes=graph_type == "all")
             if graph_type in {"calls", "all"}:

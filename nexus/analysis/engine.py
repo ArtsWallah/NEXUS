@@ -10,11 +10,12 @@ from time import perf_counter
 
 from ..core.discovery import resolve_repository, walk_repository
 from ..models.code_analysis import (
-    METHOD_KINDS, AnalysisResult, AnalysisSummary, AnalysisWarning, FileAnalysis,
+    METHOD_KINDS, AnalysisResult, AnalysisSummary, AnalysisWarning, BindingFacts, FileAnalysis,
 )
 from ..models.repository import ScanWarning
 from ..utils.constants import DEFAULT_EXCLUSIONS
 from .ast_parser import PythonASTParser
+from .bindings import record_bindings
 from .call_extractor import CallExtractor
 from .complexity_analyzer import BANDS, ComplexityAnalyzer
 from .config import AnalysisConfig
@@ -108,7 +109,7 @@ class AnalysisEngine:
 
     def analyze(
         self, directory: str | Path, *, file: str | None = None,
-        excluded_file: str | Path | None = None,
+        excluded_file: str | Path | None = None, collect_bindings: bool = False,
     ) -> AnalysisResult:
         started = perf_counter()
         root, omitted = resolve_repository(directory, excluded_file)
@@ -130,7 +131,7 @@ class AnalysisEngine:
         for relative, path, info in candidates:
             if file is not None and file != relative:
                 continue
-            result, warning = self._analyze_file(path, relative, info, classifier)
+            result, warning = self._analyze_file(path, relative, info, classifier, collect_bindings)
             files.append(result)
             if warning is not None:
                 warnings.append(warning)
@@ -144,19 +145,25 @@ class AnalysisEngine:
 
     def _analyze_file(
         self, path: Path, relative: str, info: stat_result, classifier: ImportAnalyzer,
+        collect_bindings: bool,
     ) -> tuple[FileAnalysis, AnalysisWarning | None]:
         parsed = self.parser.parse(path, relative, info)
         result = FileAnalysis(relative, parsed.status, parsed.physical_lines)
         if parsed.tree is None or parsed.physical_lines is None:
             return result, parsed.warning
+        facts = BindingFacts()
+        if collect_bindings:
+            result.bindings = facts
 
         quality = QualityAnalyzer(self.config, relative)
         complexity = ComplexityAnalyzer()
         calls = CallExtractor()
         scopes: dict[str, Scope] = {}
         imports_by_scope: dict[str | None, set[str]] = defaultdict(set)
+        from_imports: dict[str | None, set[str]] = defaultdict(set)
         result.findings.extend(quality.file(parsed.physical_lines))
         for node, scope, definition in SymbolExtractor().walk(parsed.tree, relative):
+            record_bindings(facts, node, scope)
             if scope.id is not None:
                 scopes[scope.id] = scope
             if definition is not None and isinstance(node, (*FUNCTIONS, ast.ClassDef)):
@@ -172,12 +179,20 @@ class AnalysisEngine:
                     imports_by_scope[scope.id].update(
                         name.asname or name.name.partition(".")[0] for name in node.names
                     )
+                else:
+                    from_imports[scope.id].update(name.asname or name.name for name in node.names)
             if isinstance(node, ast.Call):
                 result.calls.append(calls.extract(node, relative, scope))
             if isinstance(node, (ast.ExceptHandler, ast.Import, ast.ImportFrom)):
                 result.findings.extend(quality.statement(node, scope))
 
-        calls.classify_module_calls(result.calls, imports_by_scope, scopes)
+        blocked = {scope: names.copy() for scope, names in facts.blockers.items()}
+        for scope, names in from_imports.items():
+            blocked.setdefault(scope, set()).update(names)
+        for symbol in result.symbols:
+            if symbol.parameters:
+                blocked.setdefault(symbol.id, set()).update(item.name for item in symbol.parameters)
+        calls.classify_module_calls(result.calls, imports_by_scope, scopes, blocked)
         result.symbols.sort(key=lambda item: (item.line, item.column, item.kind))
         result.imports.sort(key=lambda item: item.line)
         result.calls.sort(key=lambda item: item.line)

@@ -17,12 +17,12 @@ class CallExtractor:
         else:
             kind = "dynamic"
         return CallInfo(scope.name, scope.id, callee, path, node.lineno, kind,
-                        "unresolved" if callee is not None else "dynamic")
+                        "unresolved" if callee is not None else "dynamic", node.col_offset)
 
     @staticmethod
     def classify_module_calls(
         calls: list[CallInfo], imports_by_scope: dict[str | None, set[str]],
-        scopes: dict[str, Scope],
+        scopes: dict[str, Scope], blocked: dict[str | None, set[str]],
     ) -> None:
         for call in calls:
             if call.call_type != "method" or call.callee is None:
@@ -30,11 +30,15 @@ class CallExtractor:
             root = call.callee.partition(".")[0]
             scope = scopes.get(call.caller_id) if call.caller_id is not None else None
             origin = scope
-            while scope is not None:
-                if (scope is origin or scope.kind != "class") and root in imports_by_scope.get(scope.id, ()):
-                    call.call_type = "module_qualified"
+            while True:
+                if scope is None or scope is origin or scope.kind != "class":
+                    scope_id = scope.id if scope is not None else None
+                    blockers = blocked.get(scope_id)
+                    if blockers and (root in blockers or "*" in blockers):
+                        break
+                    if root in imports_by_scope.get(scope_id, ()):
+                        call.call_type = "module_qualified"
+                        break
+                if scope is None:
                     break
                 scope = scope.parent
-            else:
-                if root in imports_by_scope.get(None, ()):
-                    call.call_type = "module_qualified"

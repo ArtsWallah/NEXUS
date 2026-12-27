@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexus-repository-intelligence"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Offline repository intelligence for local source trees"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,3 +12,6 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 include = ["nexus*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "nexus.__version__"}

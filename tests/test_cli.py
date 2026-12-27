@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from nexus.cli import main
+from nexus import __version__
 
 
 class CliTests(unittest.TestCase):
@@ -29,7 +30,7 @@ class CliTests(unittest.TestCase):
 
     def test_help_version_and_invalid_argument(self):
         self.assertIn("scan", self.run_cli("--help").stdout)
-        self.assertEqual(self.run_cli("--version").stdout.strip(), "NEXUS 1.0.0")
+        self.assertEqual(self.run_cli("--version").stdout.strip(), f"NEXUS {__version__}")
         self.assertEqual(self.run_cli("scan", self.root, "--depth", "-1").returncode, 2)
         error = self.run_cli("scan", self.root / "missing")
         self.assertEqual(error.returncode, 1)

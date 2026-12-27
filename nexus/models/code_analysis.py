@@ -61,6 +61,7 @@ class ImportInfo:
     classification: str
     absolute_module: str | None
     shadows_stdlib: bool
+    column: int = field(default=0, metadata={"report": False})
 
 
 @dataclass(slots=True)
@@ -72,6 +73,16 @@ class CallInfo:
     line: int
     call_type: str
     resolution: str
+    column: int = field(default=0, metadata={"report": False})
+
+
+@dataclass(slots=True)
+class BindingFacts:
+    """Structural scope evidence consumed by later static resolution."""
+
+    parents: dict[str, tuple[str | None, str]] = field(default_factory=dict)
+    blockers: dict[str | None, set[str]] = field(default_factory=dict)
+    mutations: set[str] = field(default_factory=set)
 
 
 @dataclass(slots=True)
@@ -104,6 +115,7 @@ class FileAnalysis:
     imports: list[ImportInfo] = field(default_factory=list)
     calls: list[CallInfo] = field(default_factory=list)
     findings: list[QualityFinding] = field(default_factory=list)
+    bindings: BindingFacts | None = field(default=None, metadata={"report": False})
 
 
 @dataclass(slots=True)

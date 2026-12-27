@@ -74,3 +74,21 @@ flowchart LR
 | `analysis_cli.py`, `reports/analysis_report.py` | Configure analysis/search and render a separate schema using shared report I/O |
 
 The engine keeps one parsed file alive at a time. Memory grows with the largest individual AST plus the repository's structured results. Calls and imports remain records with source locations and scope IDs. Future dependency or call resolution can build on these records and preserve explicit unresolved cases.
+
+## Phase 3 · Knowledge graph
+
+```mermaid
+flowchart LR
+    A["AnalysisResult and optional lexical facts"] --> B["ModuleResolver"]
+    B --> C["Dependencies, calls, inheritance, structure"]
+    C --> D["DirectedGraph adjacency, reverse adjacency and evidence"]
+    C --> U["Unresolved and external observations"]
+    D --> E["BFS, DFS, SCC, Kahn, metrics"]
+    E --> R["Graph reports"]
+    U --> R
+    D --> X["Bounded JSON, Mermaid and DOT exports"]
+```
+
+Graph construction consumes Phase 2's records without retaining an AST. Extra lexical facts are requested when a graph run creates the analysis and are excluded from Phase 2 JSON. Module dependencies point from importer to imported module. Reverse adjacency enables dependents and impact queries without rebuilding the graph. The default dependency projection contains only local modules. The combined projection adds file and symbol structure plus external module candidates.
+
+Algorithms work against the directed graph independently of the CLI. Graph summaries describe observed relationships, with resolution status and source evidence. A future API can consume these dataclasses or the separate Phase 3 JSON schema. [Phase 3 guide](PHASE_3_GUIDE.md)
